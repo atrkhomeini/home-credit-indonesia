@@ -1,0 +1,55 @@
+# ── Data (never commit raw data) ──────────────────────────────────
+data/raw/
+data/interim/
+data/external/
+data/processed/
+*.csv
+*.zip
+*.parquet
+*.feather
+*.pkl
+*.joblib
+
+# Keep processed outputs that are small + shareable
+!data/processed/submission_*.csv
+
+# ── Notebooks (output cells) ──────────────────────────────────────
+__marimo__/
+.marimo/
+*.ipynb_checkpoints/
+
+# ── Python ────────────────────────────────────────────────────────
+__pycache__/
+*.py[cod]
+*.egg-info/
+.eggs/
+dist/
+build/
+.env
+.venv/
+venv/
+env/
+
+# ── Models (large binaries) ───────────────────────────────────────
+models/*.bin
+models/*.pkl
+models/*.joblib
+models/*.ubj
+
+# ── Reports / Figures ─────────────────────────────────────────────
+reports/figures/*.png
+reports/figures/*.jpg
+# Keep the final Word report
+!reports/*.docx
+
+# ── OS / Editor ───────────────────────────────────────────────────
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.swp
+*~
+
+# ── Logs ──────────────────────────────────────────────────────────
+*.log
+logs/
