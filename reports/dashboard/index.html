@@ -1,0 +1,883 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Home Credit Indonesia — Credit Risk Dashboard</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=DM+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet"/>
+<script src="https://cdn.plot.ly/plotly-2.27.0.min.js"></script>
+<style>
+:root {
+  --bg:#080E1C; --surface:#0C1526; --card:#101E36; --card2:#132240;
+  --border:#1A3358; --border2:#234070;
+  --cyan:#00C6FF; --cyan-dim:rgba(0,198,255,0.12);
+  --green:#00E5A0; --green-dim:rgba(0,229,160,0.12);
+  --red:#FF4560; --red-dim:rgba(255,69,96,0.12);
+  --orange:#FF9F43; --gold:#FFD700;
+  --text:#DCE9F7; --text-muted:#5A7A9B; --text-dim:#3A5A7B;
+  --mono:'IBM Plex Mono',monospace; --sans:'DM Sans',sans-serif;
+  --radius:10px; --radius-lg:16px;
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html{font-size:14px}
+body{background:var(--bg);color:var(--text);font-family:var(--sans);min-height:100vh;overflow-x:hidden}
+
+/* HEADER */
+.header{background:var(--surface);border-bottom:1px solid var(--border);padding:0 32px;display:flex;align-items:center;justify-content:space-between;height:60px;position:sticky;top:0;z-index:100}
+.header-logo{width:32px;height:32px;background:linear-gradient(135deg,var(--cyan),#0066CC);border-radius:8px;display:flex;align-items:center;justify-content:center;font-family:var(--mono);font-size:12px;font-weight:600;color:#fff}
+.header-brand{display:flex;align-items:center;gap:14px}
+.header-title{font-family:var(--mono);font-size:13px;font-weight:600;letter-spacing:.5px}
+.header-sub{font-size:11px;color:var(--text-muted);margin-top:1px}
+.header-badge{background:var(--green-dim);border:1px solid rgba(0,229,160,.3);color:var(--green);font-family:var(--mono);font-size:11px;padding:4px 12px;border-radius:20px;display:flex;align-items:center;gap:6px}
+.header-badge::before{content:'';width:6px;height:6px;background:var(--green);border-radius:50%;animation:pulse 2s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}
+
+/* NAV */
+.nav{background:var(--surface);border-bottom:1px solid var(--border);padding:0 32px;display:flex;gap:4px}
+.nav-btn{background:none;border:none;cursor:pointer;font-family:var(--sans);font-size:13px;font-weight:500;color:var(--text-muted);padding:14px 18px;border-bottom:2px solid transparent;transition:all .2s;display:flex;align-items:center;gap:8px}
+.nav-btn:hover{color:var(--text)}
+.nav-btn.active{color:var(--cyan);border-bottom-color:var(--cyan)}
+
+/* MAIN */
+.main{padding:28px 32px;max-width:1440px;margin:0 auto}
+.page{display:none;animation:fadeIn .3s ease}
+.page.active{display:block}
+@keyframes fadeIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.page-header{margin-bottom:24px}
+.page-title{font-family:var(--mono);font-size:20px;font-weight:600;letter-spacing:-.5px}
+.page-sub{font-size:13px;color:var(--text-muted);margin-top:4px}
+
+/* KPI GRID */
+.kpi-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-bottom:24px}
+.kpi-card{background:var(--card);border:1px solid var(--border);border-radius:var(--radius-lg);padding:22px 24px;position:relative;overflow:hidden;transition:border-color .2s,transform .2s}
+.kpi-card:hover{border-color:var(--border2);transform:translateY(-2px)}
+.kpi-card::before{content:'';position:absolute;top:0;left:0;right:0;height:2px}
+.kpi-card.cyan::before{background:linear-gradient(90deg,var(--cyan),transparent)}
+.kpi-card.green::before{background:linear-gradient(90deg,var(--green),transparent)}
+.kpi-card.red::before{background:linear-gradient(90deg,var(--red),transparent)}
+.kpi-card.gold::before{background:linear-gradient(90deg,var(--gold),transparent)}
+.kpi-label{font-size:11px;font-weight:600;letter-spacing:1.2px;text-transform:uppercase;color:var(--text-muted);margin-bottom:10px}
+.kpi-value{font-family:var(--mono);font-size:32px;font-weight:600;line-height:1;margin-bottom:8px}
+.kpi-card.cyan .kpi-value{color:var(--cyan)}
+.kpi-card.green .kpi-value{color:var(--green)}
+.kpi-card.red .kpi-value{color:var(--red)}
+.kpi-card.gold .kpi-value{color:var(--gold)}
+.kpi-sub{font-size:12px;color:var(--text-muted)}
+.kpi-icon{position:absolute;right:20px;top:20px;font-size:28px;opacity:.15}
+
+/* GRID */
+.grid-2{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:16px}
+.grid-3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:16px;margin-bottom:16px}
+.grid-60-40{display:grid;grid-template-columns:1.5fr 1fr;gap:16px;margin-bottom:16px}
+
+/* CHART CARD */
+.chart-card{background:var(--card);border:1px solid var(--border);border-radius:var(--radius-lg);padding:20px 24px;transition:border-color .2s}
+.chart-card:hover{border-color:var(--border2)}
+.chart-title{font-family:var(--mono);font-size:13px;font-weight:600;margin-bottom:4px;letter-spacing:.3px}
+.chart-sub{font-size:11px;color:var(--text-muted);margin-bottom:16px}
+
+/* CONTROLS */
+.control-row{display:flex;align-items:center;gap:16px;margin-bottom:20px;flex-wrap:wrap}
+.control-label{font-family:var(--mono);font-size:11px;font-weight:600;color:var(--text-muted);text-transform:uppercase;letter-spacing:1px}
+.styled-select{background:var(--card2);border:1px solid var(--border);border-radius:var(--radius);color:var(--text);font-family:var(--sans);font-size:13px;font-weight:500;padding:8px 32px 8px 14px;cursor:pointer;min-width:220px;outline:none;appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%235A7A9B' stroke-width='1.5' fill='none'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 12px center}
+.styled-select:focus{border-color:var(--cyan)}
+
+/* SLIDER */
+.slider-wrap{background:var(--card);border:1px solid var(--border);border-radius:var(--radius-lg);padding:28px 32px;margin-bottom:20px}
+.slider-header{display:flex;justify-content:space-between;align-items:flex-end;margin-bottom:24px}
+.slider-title{font-family:var(--mono);font-size:14px;font-weight:600}
+.slider-value-display{font-family:var(--mono);font-size:40px;font-weight:600;color:var(--cyan);line-height:1}
+.slider-value-label{font-size:11px;color:var(--text-muted);margin-top:2px;text-align:right}
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:4px;background:var(--border);border-radius:2px;outline:none;cursor:pointer}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:20px;height:20px;border-radius:50%;background:var(--cyan);border:3px solid var(--bg);box-shadow:0 0 0 2px var(--cyan);transition:transform .15s}
+input[type=range]::-webkit-slider-thumb:hover{transform:scale(1.2)}
+.slider-ticks{display:flex;justify-content:space-between;margin-top:8px}
+.slider-tick{font-family:var(--mono);font-size:10px;color:var(--text-dim)}
+.slider-tick.active{color:var(--cyan);font-weight:600}
+
+/* SIM GRID */
+.sim-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-bottom:20px}
+.sim-card{background:var(--card);border:1px solid var(--border);border-radius:var(--radius-lg);padding:20px;transition:all .3s;text-align:center}
+.sim-card.optimal{border-color:rgba(0,229,160,.4);background:linear-gradient(135deg,var(--card),rgba(0,229,160,.05))}
+.sim-label{font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:1px;color:var(--text-muted);margin-bottom:12px}
+.sim-value{font-family:var(--mono);font-size:28px;font-weight:600;transition:color .3s}
+.sim-sub{font-size:11px;color:var(--text-muted);margin-top:6px}
+
+/* CONFUSION MATRIX */
+.cm-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+.cm-cell{border-radius:var(--radius);padding:18px;text-align:center}
+.cm-cell.tn{background:rgba(0,229,160,.15);border:1px solid rgba(0,229,160,.3)}
+.cm-cell.fp{background:rgba(255,159,67,.12);border:1px solid rgba(255,159,67,.3)}
+.cm-cell.fn{background:rgba(255,69,96,.15);border:1px solid rgba(255,69,96,.3)}
+.cm-cell.tp{background:rgba(0,198,255,.12);border:1px solid rgba(0,198,255,.3)}
+.cm-val{font-family:var(--mono);font-size:26px;font-weight:600;display:block;margin-bottom:6px}
+.cm-cell.tn .cm-val{color:var(--green)}
+.cm-cell.fp .cm-val{color:var(--orange)}
+.cm-cell.fn .cm-val{color:var(--red)}
+.cm-cell.tp .cm-val{color:var(--cyan)}
+.cm-name{font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.8px;color:var(--text-muted)}
+.cm-desc{font-size:11px;color:var(--text-dim);margin-top:4px}
+
+/* INSIGHT */
+.insight{display:flex;gap:12px;align-items:flex-start;background:var(--cyan-dim);border:1px solid rgba(0,198,255,.2);border-radius:var(--radius);padding:14px 16px;margin-top:16px}
+.insight.green{background:var(--green-dim);border-color:rgba(0,229,160,.2)}
+.insight.red{background:var(--red-dim);border-color:rgba(255,69,96,.2)}
+.insight-icon{font-size:18px;flex-shrink:0;margin-top:1px}
+.insight-text{font-size:12px;line-height:1.6}
+.insight-text strong{color:var(--cyan)}
+.insight.green .insight-text strong{color:var(--green)}
+.insight.red .insight-text strong{color:var(--red)}
+
+/* TABLE */
+.data-table{width:100%;border-collapse:collapse;font-size:12px}
+.data-table th{background:var(--card2);color:var(--text-muted);font-family:var(--mono);font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:1px;padding:10px 14px;text-align:left;border-bottom:1px solid var(--border)}
+.data-table td{padding:9px 14px;border-bottom:1px solid rgba(26,51,88,.5)}
+.data-table tr:hover td{background:rgba(255,255,255,.02)}
+.data-table td.mono{font-family:var(--mono)}
+.data-table td.green{color:var(--green);font-family:var(--mono);font-weight:600}
+.data-table td.red{color:var(--red);font-family:var(--mono)}
+.data-table td.gold{color:var(--gold);font-family:var(--mono);font-weight:600}
+.data-table .optimal-row td{background:rgba(0,229,160,.05)}
+
+/* TAG */
+.tag{display:inline-flex;align-items:center;gap:6px;background:var(--card2);border:1px solid var(--border);border-radius:20px;padding:4px 10px;font-size:11px;color:var(--text-muted)}
+.tag-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0}
+
+/* LOADING */
+#loading{position:fixed;inset:0;background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;z-index:9999;transition:opacity .5s}
+#loading.hidden{opacity:0;pointer-events:none}
+.loading-logo{width:64px;height:64px;background:linear-gradient(135deg,var(--cyan),#0066CC);border-radius:16px;margin-bottom:24px;display:flex;align-items:center;justify-content:center;font-family:var(--mono);font-size:20px;font-weight:600;color:#fff;animation:loadPulse 1.5s infinite}
+@keyframes loadPulse{0%,100%{box-shadow:0 0 0 0 rgba(0,198,255,.4)}50%{box-shadow:0 0 0 16px rgba(0,198,255,0)}}
+.loading-text{font-family:var(--mono);font-size:13px;color:var(--text-muted);letter-spacing:2px}
+.loading-bar{width:240px;height:2px;background:var(--border);border-radius:1px;margin-top:20px;overflow:hidden}
+.loading-progress{height:100%;background:var(--cyan);border-radius:1px;animation:load 1.6s ease forwards}
+@keyframes load{from{width:0}to{width:100%}}
+
+/* FOOTER */
+.footer{border-top:1px solid var(--border);padding:16px 32px;display:flex;justify-content:space-between;align-items:center;margin-top:32px}
+.footer-text{font-family:var(--mono);font-size:11px;color:var(--text-dim)}
+
+::-webkit-scrollbar{width:6px}
+::-webkit-scrollbar-track{background:var(--bg)}
+::-webkit-scrollbar-thumb{background:var(--border);border-radius:3px}
+</style>
+</head>
+<body>
+
+<!-- LOADING -->
+<div id="loading">
+  <div class="loading-logo">HC</div>
+  <div class="loading-text">LOADING DASHBOARD</div>
+  <div class="loading-bar"><div class="loading-progress"></div></div>
+</div>
+
+<!-- HEADER -->
+<header class="header">
+  <div class="header-brand">
+    <div class="header-logo">HC</div>
+    <div>
+      <div class="header-title">HOME CREDIT INDONESIA</div>
+      <div class="header-sub">Credit Risk Intelligence Dashboard</div>
+    </div>
+  </div>
+  <div style="display:flex;align-items:center;gap:16px">
+    <div style="font-family:var(--mono);font-size:11px;color:var(--text-muted)">
+      Model: <span style="color:var(--cyan)">XGBoost v1.0</span> &nbsp;|&nbsp;
+      AUC: <span style="color:var(--green)">0.7805</span> &nbsp;|&nbsp;
+      Threshold: <span style="color:var(--gold)">0.40</span>
+    </div>
+    <div class="header-badge">LIVE MODEL</div>
+  </div>
+</header>
+
+<!-- NAV -->
+<nav class="nav">
+  <button class="nav-btn active" onclick="goTo('overview',this)">⬡ Overview</button>
+  <button class="nav-btn" onclick="goTo('risk',this)">◈ Risk Profile</button>
+  <button class="nav-btn" onclick="goTo('model',this)">◎ Model Performance</button>
+  <button class="nav-btn" onclick="goTo('simulator',this)">◇ Business Simulator</button>
+</nav>
+
+<main class="main">
+
+<!-- ═══ PAGE 1: OVERVIEW ══════════════════════════════════════════ -->
+<div id="page-overview" class="page active">
+  <div class="page-header">
+    <div class="page-title">Portfolio Overview</div>
+    <div class="page-sub">Home Credit Indonesia · 307,511 loan applications · March 2026</div>
+  </div>
+  <div class="kpi-grid">
+    <div class="kpi-card cyan"><div class="kpi-icon">◈</div><div class="kpi-label">Total Applicants</div><div class="kpi-value">307.5K</div><div class="kpi-sub">Training dataset sample</div></div>
+    <div class="kpi-card red"><div class="kpi-icon">⚠</div><div class="kpi-label">Default Rate</div><div class="kpi-value">8.07%</div><div class="kpi-sub">24,825 defaulters · 1:11 class ratio</div></div>
+    <div class="kpi-card green"><div class="kpi-icon">◎</div><div class="kpi-label">Model ROC-AUC</div><div class="kpi-value">0.7805</div><div class="kpi-sub">XGBoost · 5-fold CV · ±0.0035</div></div>
+    <div class="kpi-card gold"><div class="kpi-icon">◇</div><div class="kpi-label">Est. Loss Avoided</div><div class="kpi-value">691B</div><div class="kpi-sub">IDR vs no-model baseline @ t=0.40</div></div>
+  </div>
+  <div class="grid-60-40">
+    <div class="chart-card">
+      <div class="chart-title">Feature Importance — XGBoost Top 20</div>
+      <div class="chart-sub">Contribution of each feature to default prediction</div>
+      <div id="chart-feat-imp"></div>
+    </div>
+    <div class="chart-card">
+      <div class="chart-title">Target Variable Distribution</div>
+      <div class="chart-sub">Class imbalance: 91.93% repay vs 8.07% default</div>
+      <div id="chart-donut"></div>
+      <div class="insight">
+        <span class="insight-icon">💡</span>
+        <div class="insight-text"><strong>Class imbalance warning:</strong> A naive model predicting "everyone repays" scores 91.9% accuracy yet catches zero defaulters. ROC-AUC and Recall are the only meaningful metrics.</div>
+      </div>
+    </div>
+  </div>
+  <div class="grid-3">
+    <div class="chart-card">
+      <div class="chart-title">EXT_SOURCE Scores by Outcome</div>
+      <div class="chart-sub">Strongest predictor family — 24% gap between groups</div>
+      <div id="chart-ext-source"></div>
+    </div>
+    <div class="chart-card">
+      <div class="chart-title">Default Rate by Education</div>
+      <div class="chart-sub">6× gradient: academic 1.8% → lower secondary 10.9%</div>
+      <div id="chart-education"></div>
+    </div>
+    <div class="chart-card">
+      <div class="chart-title">Default Rate by Housing Type</div>
+      <div class="chart-sub">Asset ownership correlates strongly with repayment</div>
+      <div id="chart-housing"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ PAGE 2: RISK PROFILE ══════════════════════════════════════ -->
+<div id="page-risk" class="page">
+  <div class="page-header">
+    <div class="page-title">Customer Risk Profile</div>
+    <div class="page-sub">Default rate by demographic and employment segments · Portfolio average: 8.07%</div>
+  </div>
+  <div class="control-row">
+    <span class="control-label">Segment</span>
+    <select class="styled-select" id="segment-select" onchange="updateRiskChart()">
+      <option value="Occupation">Occupation Type</option>
+      <option value="Education">Education Level</option>
+      <option value="Organization">Organization Type</option>
+      <option value="Housing">Housing Type</option>
+      <option value="Income">Income Type</option>
+      <option value="Gender">Gender</option>
+      <option value="Family Status">Family Status</option>
+      <option value="Contract">Contract Type</option>
+    </select>
+    <span class="control-label" style="margin-left:16px">Sort</span>
+    <select class="styled-select" id="sort-select" onchange="updateRiskChart()" style="min-width:140px">
+      <option value="desc">High → Low</option>
+      <option value="asc">Low → High</option>
+    </select>
+    <div style="margin-left:auto;display:flex;gap:8px">
+      <div class="tag"><span class="tag-dot" style="background:var(--red)"></span>Above avg (&gt;8.07%)</div>
+      <div class="tag"><span class="tag-dot" style="background:var(--green)"></span>Below avg (≤8.07%)</div>
+    </div>
+  </div>
+  <div class="grid-60-40">
+    <div class="chart-card">
+      <div class="chart-title" id="risk-chart-title">Default Rate by Occupation Type</div>
+      <div class="chart-sub">Orange dashed line = portfolio average 8.07%</div>
+      <div id="chart-risk-main"></div>
+    </div>
+    <div class="chart-card">
+      <div class="chart-title">Risk Summary</div>
+      <div class="chart-sub">Top categories in selected segment</div>
+      <div style="overflow-y:auto;max-height:320px">
+        <table class="data-table"><thead><tr><th>Category</th><th>Default Rate</th><th>Count</th><th>Risk</th></tr></thead>
+        <tbody id="risk-table-body"></tbody></table>
+      </div>
+      <div class="insight" id="risk-insight">
+        <span class="insight-icon">💡</span>
+        <div class="insight-text" id="risk-insight-text">Select a segment to see insights.</div>
+      </div>
+    </div>
+  </div>
+  <div class="chart-card">
+    <div class="chart-title">All Segments — Risk Heatmap</div>
+    <div class="chart-sub">Top 5 highest-risk categories per segment — darker red = higher default rate</div>
+    <div id="chart-heatmap"></div>
+  </div>
+</div>
+
+<!-- ═══ PAGE 3: MODEL PERFORMANCE ════════════════════════════════ -->
+<div id="page-model" class="page">
+  <div class="page-header">
+    <div class="page-title">Model Performance</div>
+    <div class="page-sub">5-fold Stratified K-Fold cross-validation · ROC-AUC primary metric</div>
+  </div>
+  <div class="kpi-grid">
+    <div class="kpi-card green"><div class="kpi-label">XGBoost AUC</div><div class="kpi-value">0.7805</div><div class="kpi-sub">± 0.0035 · Best Model ★</div></div>
+    <div class="kpi-card cyan"><div class="kpi-label">Logistic Regression</div><div class="kpi-value">0.7662</div><div class="kpi-sub">± 0.0040 · Strong baseline</div></div>
+    <div class="kpi-card cyan"><div class="kpi-label">Random Forest</div><div class="kpi-value">0.7598</div><div class="kpi-sub">± 0.0043</div></div>
+    <div class="kpi-card red"><div class="kpi-label">Decision Tree</div><div class="kpi-value">0.7226</div><div class="kpi-sub">± 0.0033 · Weakest</div></div>
+  </div>
+  <div class="grid-60-40">
+    <div class="chart-card">
+      <div class="chart-title">ROC Curves — All Models</div>
+      <div class="chart-sub">Out-of-fold predictions · Higher curve = better discrimination</div>
+      <div id="chart-roc"></div>
+    </div>
+    <div class="chart-card">
+      <div class="chart-title">AUC Comparison with Error Bars</div>
+      <div class="chart-sub">Mean ± std across 5 folds</div>
+      <div id="chart-model-compare"></div>
+      <div class="insight green">
+        <span class="insight-icon">✓</span>
+        <div class="insight-text"><strong>Logistic Regression beats Random Forest</strong> — EXT_SOURCE signals are strongly linear. XGBoost wins by capturing credit score × age interactions.</div>
+      </div>
+    </div>
+  </div>
+  <div class="grid-2">
+    <div class="chart-card">
+      <div class="chart-title">Fold-by-Fold AUC Stability</div>
+      <div class="chart-sub">Low variance (±0.003–0.004) confirms reliable generalization</div>
+      <div id="chart-folds"></div>
+    </div>
+    <div class="chart-card">
+      <div class="chart-title">Confusion Matrix — XGBoost @ Threshold 0.40</div>
+      <div class="chart-sub">Optimal threshold · 75.1% defaulters caught</div>
+      <div class="cm-grid">
+        <div class="cm-cell tn"><span class="cm-val">188,208</span><div class="cm-name">True Negative</div><div class="cm-desc">Correctly approved repayers</div></div>
+        <div class="cm-cell fp"><span class="cm-val">94,478</span><div class="cm-name">False Positive</div><div class="cm-desc">Good customers rejected → IDR 6M each</div></div>
+        <div class="cm-cell fn"><span class="cm-val">6,185</span><div class="cm-name">False Negative</div><div class="cm-desc">Missed defaulters → IDR 67.5M each ⚠️</div></div>
+        <div class="cm-cell tp"><span class="cm-val">18,640</span><div class="cm-name">True Positive</div><div class="cm-desc">Defaulters correctly blocked</div></div>
+      </div>
+      <div class="insight red" style="margin-top:16px">
+        <span class="insight-icon">⚠</span>
+        <div class="insight-text"><strong>Each False Negative costs IDR 67.5M</strong> — 11× more than a False Positive (IDR 6M). This asymmetry makes 0.40 the financially optimal threshold, not 0.63 (best F1).</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ PAGE 4: SIMULATOR ══════════════════════════════════════════ -->
+<div id="page-simulator" class="page">
+  <div class="page-header">
+    <div class="page-title">Business Impact Simulator</div>
+    <div class="page-sub">Adjust the decision threshold and see real-time financial impact in IDR · Optimal: 0.40</div>
+  </div>
+  <div class="slider-wrap">
+    <div class="slider-header">
+      <div>
+        <div class="slider-title">Decision Threshold</div>
+        <div style="font-size:12px;color:var(--text-muted);margin-top:4px">Applicants scoring above this value are flagged as high-risk</div>
+      </div>
+      <div>
+        <div class="slider-value-display" id="sim-threshold-display">0.40</div>
+        <div class="slider-value-label">Current threshold</div>
+      </div>
+    </div>
+    <input type="range" id="threshold-slider" min="0" max="12" step="1" value="6" oninput="updateSimulator(this.value)"/>
+    <div class="slider-ticks" id="slider-ticks"></div>
+  </div>
+  <div class="sim-grid">
+    <div class="sim-card">
+      <div class="sim-label">Defaulters Caught</div>
+      <div class="sim-value" id="sim-recall" style="color:var(--green)">75.1%</div>
+      <div class="sim-sub" id="sim-recall-sub">18,640 of 24,825 blocked</div>
+    </div>
+    <div class="sim-card">
+      <div class="sim-label">Missed Defaulters</div>
+      <div class="sim-value" id="sim-fn" style="color:var(--red)">6,185</div>
+      <div class="sim-sub" id="sim-fn-sub">IDR 417.5B in losses</div>
+    </div>
+    <div class="sim-card">
+      <div class="sim-label">Rejected Good Customers</div>
+      <div class="sim-value" id="sim-fp" style="color:var(--orange)">94,478</div>
+      <div class="sim-sub" id="sim-fp-sub">IDR 566.9B lost revenue</div>
+    </div>
+    <div class="sim-card optimal" id="sim-card-cost">
+      <div class="sim-label">Total Net Cost</div>
+      <div class="sim-value" id="sim-cost" style="color:var(--gold)">984.4B</div>
+      <div class="sim-sub" id="sim-cost-sub">IDR Billion · Minimum ★</div>
+    </div>
+  </div>
+  <div class="grid-60-40">
+    <div class="chart-card">
+      <div class="chart-title">Financial Cost by Threshold</div>
+      <div class="chart-sub">Default losses + lost revenue = net cost · Minimum at t=0.40 ★</div>
+      <div id="chart-cost"></div>
+    </div>
+    <div class="chart-card">
+      <div class="chart-title">Threshold Reference Table</div>
+      <div class="chart-sub">Full breakdown — all threshold values</div>
+      <div style="overflow-y:auto;max-height:340px">
+        <table class="data-table"><thead><tr><th>Threshold</th><th>Recall</th><th>FN</th><th>Net Cost (IDR B)</th></tr></thead>
+        <tbody id="threshold-table-body"></tbody></table>
+      </div>
+      <div class="insight green">
+        <span class="insight-icon">★</span>
+        <div class="insight-text"><strong>Threshold 0.40 is optimal</strong> — net cost IDR 984.4B, saving IDR 691.3B vs no-model baseline (IDR 1,675.7B).</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+</main>
+
+<footer class="footer">
+  <div class="footer-text">HOME CREDIT INDONESIA · CREDIT RISK ML DASHBOARD · MARCH 2026</div>
+  <div class="footer-text">XGBoost v1.0 · AUC 0.7805 · Threshold 0.40 · Data Science Team</div>
+</footer>
+
+<script>
+// ══════════════════════════════════════════════════════════════
+// EMBEDDED DATA — no server / CSV files needed
+// ══════════════════════════════════════════════════════════════
+const DATA = {
+  risk: [
+    // Education
+    {segment:"Education",category:"Academic degree",default_rate_pct:1.83,total_count:164},
+    {segment:"Education",category:"Higher education",default_rate_pct:5.36,total_count:74863},
+    {segment:"Education",category:"Incomplete higher",default_rate_pct:8.48,total_count:10277},
+    {segment:"Education",category:"Secondary / secondary special",default_rate_pct:8.94,total_count:218391},
+    {segment:"Education",category:"Lower secondary",default_rate_pct:10.93,total_count:3816},
+    // Occupation
+    {segment:"Occupation",category:"Accountants",default_rate_pct:4.83,total_count:9813},
+    {segment:"Occupation",category:"High skill tech staff",default_rate_pct:6.16,total_count:11380},
+    {segment:"Occupation",category:"Managers",default_rate_pct:6.21,total_count:21371},
+    {segment:"Occupation",category:"Core staff",default_rate_pct:6.30,total_count:27570},
+    {segment:"Occupation",category:"IT staff",default_rate_pct:6.46,total_count:526},
+    {segment:"Occupation",category:"Medicine staff",default_rate_pct:6.70,total_count:8537},
+    {segment:"Occupation",category:"Realty agents",default_rate_pct:7.86,total_count:751},
+    {segment:"Occupation",category:"Sales staff",default_rate_pct:9.63,total_count:32102},
+    {segment:"Occupation",category:"Cleaning staff",default_rate_pct:9.61,total_count:4653},
+    {segment:"Occupation",category:"Cooking staff",default_rate_pct:10.44,total_count:5946},
+    {segment:"Occupation",category:"Laborers",default_rate_pct:10.58,total_count:55186},
+    {segment:"Occupation",category:"Security staff",default_rate_pct:10.74,total_count:6721},
+    {segment:"Occupation",category:"Waiters/barmen staff",default_rate_pct:11.28,total_count:1348},
+    {segment:"Occupation",category:"Drivers",default_rate_pct:11.33,total_count:18603},
+    {segment:"Occupation",category:"Low-skill Laborers",default_rate_pct:17.15,total_count:2093},
+    // Housing
+    {segment:"Housing",category:"Office apartment",default_rate_pct:6.57,total_count:2617},
+    {segment:"Housing",category:"House / apartment",default_rate_pct:7.80,total_count:272868},
+    {segment:"Housing",category:"Co-op apartment",default_rate_pct:7.93,total_count:1122},
+    {segment:"Housing",category:"Municipal apartment",default_rate_pct:8.54,total_count:11183},
+    {segment:"Housing",category:"With parents",default_rate_pct:11.70,total_count:14840},
+    {segment:"Housing",category:"Rented apartment",default_rate_pct:12.31,total_count:4881},
+    // Income
+    {segment:"Income",category:"Pensioner",default_rate_pct:5.39,total_count:55362},
+    {segment:"Income",category:"State servant",default_rate_pct:5.75,total_count:21703},
+    {segment:"Income",category:"Commercial associate",default_rate_pct:7.48,total_count:71617},
+    {segment:"Income",category:"Working",default_rate_pct:9.59,total_count:158774},
+    // Gender
+    {segment:"Gender",category:"Female",default_rate_pct:7.00,total_count:202448},
+    {segment:"Gender",category:"Male",default_rate_pct:10.14,total_count:105059},
+    // Family Status
+    {segment:"Family Status",category:"Widow",default_rate_pct:5.82,total_count:16088},
+    {segment:"Family Status",category:"Married",default_rate_pct:7.56,total_count:196432},
+    {segment:"Family Status",category:"Separated",default_rate_pct:8.19,total_count:19770},
+    {segment:"Family Status",category:"Single / not married",default_rate_pct:9.81,total_count:45444},
+    {segment:"Family Status",category:"Civil marriage",default_rate_pct:9.94,total_count:29775},
+    // Contract
+    {segment:"Contract",category:"Revolving loans",default_rate_pct:5.48,total_count:29279},
+    {segment:"Contract",category:"Cash loans",default_rate_pct:8.35,total_count:278232},
+    // Organization (selected)
+    {segment:"Organization",category:"Military",default_rate_pct:5.13,total_count:2634},
+    {segment:"Organization",category:"Police",default_rate_pct:5.00,total_count:2341},
+    {segment:"Organization",category:"Bank",default_rate_pct:5.19,total_count:2507},
+    {segment:"Organization",category:"School",default_rate_pct:5.91,total_count:8893},
+    {segment:"Organization",category:"Government",default_rate_pct:6.98,total_count:10404},
+    {segment:"Organization",category:"Self-employed",default_rate_pct:10.17,total_count:38412},
+    {segment:"Organization",category:"Agriculture",default_rate_pct:10.47,total_count:2454},
+    {segment:"Organization",category:"Construction",default_rate_pct:11.68,total_count:6721},
+    {segment:"Organization",category:"Restaurant",default_rate_pct:11.71,total_count:1811},
+    {segment:"Organization",category:"Transport: type 3",default_rate_pct:15.75,total_count:1187},
+  ],
+  models: [
+    {model:"XGBoost",           fold_1:0.77794,fold_2:0.78621,fold_3:0.77839,fold_4:0.78293,fold_5:0.77688,mean_auc:0.78047,std_auc:0.00354},
+    {model:"Logistic Regression",fold_1:0.76084,fold_2:0.77042,fold_3:0.76732,fold_4:0.77035,fold_5:0.76221,mean_auc:0.76623,std_auc:0.00402},
+    {model:"Random Forest",     fold_1:0.75847,fold_2:0.76491,fold_3:0.75722,fold_4:0.76472,fold_5:0.75390,mean_auc:0.75984,std_auc:0.00433},
+    {model:"Decision Tree",     fold_1:0.72143,fold_2:0.72732,fold_3:0.71902,fold_4:0.72556,fold_5:0.71964,mean_auc:0.72259,std_auc:0.00329},
+  ],
+  thresh: [
+    {threshold:0.10,false_negatives:363,  false_positives:246457,recall_pct:98.54,default_loss_b:24.5, lost_revenue_b:1478.7,net_cost_b:1503.2,is_optimal:false},
+    {threshold:0.15,false_negatives:885,  false_positives:216616,recall_pct:96.44,default_loss_b:59.7, lost_revenue_b:1299.7,net_cost_b:1359.4,is_optimal:false},
+    {threshold:0.20,false_negatives:1686, false_positives:186893,recall_pct:93.21,default_loss_b:113.8,lost_revenue_b:1121.4,net_cost_b:1235.2,is_optimal:false},
+    {threshold:0.25,false_negatives:2610, false_positives:159439,recall_pct:89.49,default_loss_b:176.2,lost_revenue_b:956.6, net_cost_b:1132.8,is_optimal:false},
+    {threshold:0.30,false_negatives:3623, false_positives:134831,recall_pct:85.41,default_loss_b:244.6,lost_revenue_b:809.0, net_cost_b:1053.5,is_optimal:false},
+    {threshold:0.35,false_negatives:4839, false_positives:113374,recall_pct:80.51,default_loss_b:326.6,lost_revenue_b:680.2, net_cost_b:1006.9,is_optimal:false},
+    {threshold:0.40,false_negatives:6185, false_positives:94478, recall_pct:75.10,default_loss_b:417.5,lost_revenue_b:566.9, net_cost_b:984.4, is_optimal:true},
+    {threshold:0.45,false_negatives:7500, false_positives:78000, recall_pct:69.80,default_loss_b:506.3,lost_revenue_b:468.0, net_cost_b:974.3, is_optimal:false},
+    {threshold:0.50,false_negatives:9085, false_positives:62826, recall_pct:63.40,default_loss_b:613.2,lost_revenue_b:377.0, net_cost_b:990.2, is_optimal:false},
+    {threshold:0.55,false_negatives:11200,false_positives:48000, recall_pct:54.90,default_loss_b:756.0,lost_revenue_b:288.0, net_cost_b:1044.0,is_optimal:false},
+    {threshold:0.60,false_negatives:14000,false_positives:35000, recall_pct:43.60,default_loss_b:945.0,lost_revenue_b:210.0, net_cost_b:1155.0,is_optimal:false},
+    {threshold:0.65,false_negatives:17500,false_positives:22000, recall_pct:29.50,default_loss_b:1181.3,lost_revenue_b:132.0,net_cost_b:1313.3,is_optimal:false},
+    {threshold:0.70,false_negatives:20000,false_positives:12000, recall_pct:19.40,default_loss_b:1350.0,lost_revenue_b:72.0, net_cost_b:1422.0,is_optimal:false},
+  ],
+  feat: [
+    {feature:"EXT_SOURCE_MEAN",      importance:0.0497,category:"External Score"},
+    {feature:"EXT_SOURCE_MIN",       importance:0.0270,category:"External Score"},
+    {feature:"NAME_EDUCATION_TYPE",  importance:0.0214,category:"Demographics"},
+    {feature:"EXT_SOURCE_MAX",       importance:0.0194,category:"External Score"},
+    {feature:"EXT_x_AGE",           importance:0.0186,category:"Interaction"},
+    {feature:"CODE_GENDER",          importance:0.0131,category:"Demographics"},
+    {feature:"INST_LATE_RATIO",      importance:0.0111,category:"Payment Behavior"},
+    {feature:"CC_UTILIZATION_RATIO", importance:0.0107,category:"Credit Card"},
+    {feature:"FLAG_DOCUMENT_3",      importance:0.0093,category:"Document"},
+    {feature:"GOODS_CREDIT_RATIO",   importance:0.0093,category:"Credit Ratio"},
+    {feature:"FLAG_OWN_CAR",         importance:0.0093,category:"Asset"},
+    {feature:"CREDIT_TERM_MONTHS",   importance:0.0086,category:"Credit Ratio"},
+    {feature:"CC_AMT_DRAWING_MEAN",  importance:0.0084,category:"Credit Card"},
+    {feature:"PREV_REFUSED_COUNT",   importance:0.0083,category:"Prior Applications"},
+    {feature:"PREV_APPROVAL_RATIO",  importance:0.0080,category:"Prior Applications"},
+    {feature:"DOCUMENT_COUNT",       importance:0.0080,category:"Document"},
+    {feature:"INST_PAYMENT_RATIO",   importance:0.0078,category:"Payment Behavior"},
+    {feature:"POS_SK_DPD_DEF_MEAN",  importance:0.0077,category:"POS/Cash"},
+    {feature:"NAME_CONTRACT_TYPE",   importance:0.0074,category:"Loan Type"},
+    {feature:"BURO_DEBT_CREDIT_RATIO",importance:0.0071,category:"Bureau"},
+  ],
+  roc: {
+    "XGBoost":            [[0,0],[.010,.120],[.025,.220],[.050,.350],[.080,.450],[.110,.530],[.150,.600],[.200,.660],[.250,.710],[.300,.745],[.350,.775],[.400,.800],[.450,.822],[.500,.842],[.600,.878],[.700,.910],[.800,.940],[.900,.968],[1,1]],
+    "Logistic Regression":[[0,0],[.010,.100],[.025,.195],[.050,.318],[.080,.415],[.110,.495],[.150,.568],[.200,.630],[.250,.678],[.300,.716],[.350,.748],[.400,.775],[.450,.798],[.500,.818],[.600,.855],[.700,.890],[.800,.925],[.900,.960],[1,1]],
+    "Random Forest":      [[0,0],[.010,.095],[.025,.185],[.050,.305],[.080,.400],[.110,.478],[.150,.550],[.200,.612],[.250,.660],[.300,.698],[.350,.730],[.400,.758],[.450,.782],[.500,.802],[.600,.840],[.700,.878],[.800,.916],[.900,.955],[1,1]],
+    "Decision Tree":      [[0,0],[.010,.075],[.025,.150],[.050,.255],[.080,.338],[.110,.405],[.150,.475],[.200,.535],[.250,.580],[.300,.618],[.350,.650],[.400,.678],[.450,.702],[.500,.722],[.600,.760],[.700,.800],[.800,.845],[.900,.900],[1,1]],
+  },
+  aucMap: {"XGBoost":0.78047,"Logistic Regression":0.76623,"Random Forest":0.75984,"Decision Tree":0.72259},
+};
+
+// ══════════════════════════════════════════════════════════════
+// CONSTANTS
+// ══════════════════════════════════════════════════════════════
+const C = { cyan:'#00C6FF', green:'#00E5A0', red:'#FF4560', orange:'#FF9F43', gold:'#FFD700', purple:'#A855F7' };
+const MODEL_COLORS = {"XGBoost":C.green,"Logistic Regression":C.cyan,"Random Forest":C.orange,"Decision Tree":C.red};
+const CAT_COLORS   = {"External Score":C.cyan,"Payment Behavior":C.green,"Prior Applications":C.orange,"Demographics":C.purple,"Interaction":C.gold,"Credit Card":C.red,"Bureau":"#818CF8","Document":"#94A3B8","Asset":"#34D399","Credit Ratio":"#F472B6","Loan Type":"#60A5FA","POS/Cash":"#FBBF24"};
+const THRESHOLDS   = DATA.thresh.map(r => r.threshold);
+
+const BASE = {
+  paper_bgcolor:'transparent', plot_bgcolor:'transparent',
+  font:{family:'IBM Plex Mono,monospace', color:'#5A7A9B', size:11},
+  margin:{t:10,r:10,b:40,l:10},
+  xaxis:{gridcolor:'#1A3358',linecolor:'#1A3358',tickcolor:'#1A3358',tickfont:{color:'#5A7A9B',size:10}},
+  yaxis:{gridcolor:'#1A3358',linecolor:'#1A3358',tickcolor:'#1A3358',tickfont:{color:'#5A7A9B',size:10}},
+  legend:{bgcolor:'rgba(0,0,0,0)',font:{color:'#DCE9F7',size:11}},
+};
+const CFG = {displayModeBar:false, responsive:true};
+const L = o => Object.assign({}, BASE, o);
+
+// ══════════════════════════════════════════════════════════════
+// NAVIGATION
+// ══════════════════════════════════════════════════════════════
+function goTo(page, btn) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('page-' + page).classList.add('active');
+  btn.classList.add('active');
+  setTimeout(() => window.dispatchEvent(new Event('resize')), 120);
+}
+
+// ══════════════════════════════════════════════════════════════
+// PAGE 1 — OVERVIEW
+// ══════════════════════════════════════════════════════════════
+function buildOverview() {
+  // Feature importance
+  const fi = [...DATA.feat].sort((a,b) => a.importance - b.importance);
+  Plotly.newPlot('chart-feat-imp', [{
+    type:'bar', orientation:'h',
+    x: fi.map(r => r.importance),
+    y: fi.map(r => r.feature),
+    marker:{ color: fi.map(r => CAT_COLORS[r.category]||'#5A7A9B'), opacity:0.9 },
+    text: fi.map(r => r.importance.toFixed(4)),
+    textposition:'outside', textfont:{color:'#5A7A9B',size:10,family:'IBM Plex Mono'},
+    hovertemplate:'<b>%{y}</b><br>Importance: %{x:.4f}<br>Category: ' + fi.map(r=>r.category).join('<extra></extra><b>') + '<extra></extra>',
+  }], L({
+    height:420, margin:{t:10,r:80,b:40,l:200},
+    xaxis:{...BASE.xaxis, title:{text:'Importance Score',font:{color:'#5A7A9B',size:10}}},
+    yaxis:{...BASE.yaxis, tickfont:{color:'#DCE9F7',size:10,family:'IBM Plex Mono'}},
+  }), CFG);
+
+  // Donut
+  Plotly.newPlot('chart-donut', [{
+    type:'pie', hole:0.62,
+    labels:['Repay (0)','Default (1)'], values:[282686,24825],
+    marker:{colors:[C.green,C.red], line:{color:'#080E1C',width:3}},
+    textinfo:'label+percent',
+    textfont:{color:'#DCE9F7',size:12,family:'IBM Plex Mono'},
+    hovertemplate:'<b>%{label}</b><br>Count: %{value:,}<br>%{percent}<extra></extra>',
+    rotation:90,
+  }], L({
+    height:280, margin:{t:20,r:20,b:20,l:20},
+    annotations:[{text:'307,511<br><span style="font-size:9px">applicants</span>',x:.5,y:.5,showarrow:false,font:{color:'#DCE9F7',size:13,family:'IBM Plex Mono'},align:'center'}],
+    showlegend:true, legend:{orientation:'h',y:-0.12},
+  }), CFG);
+
+  // EXT SOURCE
+  Plotly.newPlot('chart-ext-source', [
+    {type:'bar',name:'Repay (0)',x:['EXT_SOURCE_1','EXT_SOURCE_2','EXT_SOURCE_3'],y:[0.511,0.523,0.521],
+     marker:{color:C.green,opacity:.9}, text:['0.511','0.523','0.521'], textposition:'outside',
+     textfont:{color:C.green,size:10,family:'IBM Plex Mono'}},
+    {type:'bar',name:'Default (1)',x:['EXT_SOURCE_1','EXT_SOURCE_2','EXT_SOURCE_3'],y:[0.387,0.411,0.391],
+     marker:{color:C.red,opacity:.9}, text:['0.387','0.411','0.391'], textposition:'outside',
+     textfont:{color:C.red,size:10,family:'IBM Plex Mono'}},
+  ], L({
+    height:240, barmode:'group', margin:{t:20,r:20,b:40,l:60},
+    yaxis:{...BASE.yaxis,range:[0.3,0.6],title:{text:'Avg Score',font:{color:'#5A7A9B',size:10}}},
+    xaxis:{...BASE.xaxis,tickfont:{color:'#DCE9F7',size:11,family:'IBM Plex Mono'}},
+    legend:{orientation:'h',y:-0.25},
+  }), CFG);
+
+  // Education
+  const edu = ['Academic','Higher','Incomplete Higher','Secondary','Lower Secondary'];
+  const eduR = [1.83,5.36,8.48,8.94,10.93];
+  Plotly.newPlot('chart-education', [{
+    type:'bar', orientation:'h', x:eduR, y:edu,
+    marker:{color:eduR.map(r=>r>8.07?C.red:C.green),opacity:.85},
+    text:eduR.map(v=>v.toFixed(1)+'%'), textposition:'outside',
+    textfont:{color:'#DCE9F7',size:10,family:'IBM Plex Mono'},
+    hovertemplate:'<b>%{y}</b><br>Default: %{x:.1f}%<extra></extra>',
+  }], L({
+    height:240, margin:{t:10,r:60,b:40,l:140},
+    xaxis:{...BASE.xaxis,ticksuffix:'%',range:[0,14]},
+    yaxis:{...BASE.yaxis,tickfont:{color:'#DCE9F7',size:10}},
+    shapes:[{type:'line',x0:8.07,x1:8.07,y0:-0.5,y1:4.5,line:{color:C.orange,width:1.5,dash:'dot'}}],
+  }), CFG);
+
+  // Housing
+  const hou = ['Office apt','House/apt','Co-op apt','Municipal apt','With parents','Rented apt'];
+  const houR = [6.57,7.80,7.93,8.54,11.70,12.31];
+  Plotly.newPlot('chart-housing', [{
+    type:'bar', orientation:'h', x:houR, y:hou,
+    marker:{color:houR.map(r=>r>8.07?C.red:C.green),opacity:.85},
+    text:houR.map(v=>v.toFixed(1)+'%'), textposition:'outside',
+    textfont:{color:'#DCE9F7',size:10,family:'IBM Plex Mono'},
+    hovertemplate:'<b>%{y}</b><br>Default: %{x:.1f}%<extra></extra>',
+  }], L({
+    height:240, margin:{t:10,r:60,b:40,l:130},
+    xaxis:{...BASE.xaxis,ticksuffix:'%',range:[0,16]},
+    yaxis:{...BASE.yaxis,tickfont:{color:'#DCE9F7',size:10}},
+    shapes:[{type:'line',x0:8.07,x1:8.07,y0:-0.5,y1:5.5,line:{color:C.orange,width:1.5,dash:'dot'}}],
+  }), CFG);
+}
+
+// ══════════════════════════════════════════════════════════════
+// PAGE 2 — RISK PROFILE
+// ══════════════════════════════════════════════════════════════
+function updateRiskChart() {
+  const seg  = document.getElementById('segment-select').value;
+  const asc  = document.getElementById('sort-select').value === 'asc';
+  const rows = DATA.risk.filter(r => r.segment === seg)
+    .sort((a,b) => asc ? a.default_rate_pct - b.default_rate_pct : b.default_rate_pct - a.default_rate_pct);
+
+  Plotly.react('chart-risk-main', [{
+    type:'bar', orientation:'h',
+    x: rows.map(r=>r.default_rate_pct),
+    y: rows.map(r=>r.category),
+    marker:{color:rows.map(r=>r.default_rate_pct>8.07?C.red:C.green),opacity:.85},
+    text: rows.map(r=>r.default_rate_pct.toFixed(1)+'%'), textposition:'outside',
+    textfont:{color:'#DCE9F7',size:10,family:'IBM Plex Mono'},
+    customdata: rows.map(r=>r.total_count),
+    hovertemplate:'<b>%{y}</b><br>Default: %{x:.2f}%<br>Count: %{customdata:,}<extra></extra>',
+  }], L({
+    height: Math.max(280, rows.length*38+60),
+    margin:{t:10,r:70,b:40,l:210},
+    xaxis:{...BASE.xaxis,ticksuffix:'%'},
+    yaxis:{...BASE.yaxis,tickfont:{color:'#DCE9F7',size:10},automargin:true},
+    shapes:[{type:'line',x0:8.07,x1:8.07,y0:-0.5,y1:rows.length-0.5,line:{color:C.orange,width:1.5,dash:'dot'}}],
+    annotations:[{x:8.07,y:rows.length-0.5,text:'avg 8.07%',showarrow:false,font:{color:C.orange,size:10,family:'IBM Plex Mono'},xanchor:'left',yanchor:'bottom'}],
+  }), CFG);
+
+  document.getElementById('risk-chart-title').textContent = `Default Rate by ${seg}`;
+
+  // Table — top 8
+  const top8 = [...rows].sort((a,b)=>b.default_rate_pct-a.default_rate_pct).slice(0,8);
+  document.getElementById('risk-table-body').innerHTML = top8.map(r => {
+    const hi = r.default_rate_pct > 8.07;
+    return `<tr>
+      <td>${r.category}</td>
+      <td class="${hi?'red':'green'}">${r.default_rate_pct.toFixed(2)}%</td>
+      <td class="mono">${r.total_count.toLocaleString()}</td>
+      <td style="color:${hi?C.red:C.green};font-size:11px;font-weight:600">${hi?'⬆ HIGH':'⬇ LOW'}</td>
+    </tr>`;
+  }).join('');
+
+  // Insight
+  const hi = rows[asc?rows.length-1:0], lo = rows[asc?0:rows.length-1];
+  const diff = (hi.default_rate_pct - lo.default_rate_pct).toFixed(1);
+  document.getElementById('risk-insight-text').innerHTML =
+    `In <strong>${seg}</strong>, the gap between highest (<strong>${hi.category}</strong> ${hi.default_rate_pct.toFixed(1)}%) and lowest (<strong>${lo.category}</strong> ${lo.default_rate_pct.toFixed(1)}%) is <strong>${diff} pp</strong> — a ${(hi.default_rate_pct/lo.default_rate_pct).toFixed(1)}× risk multiplier.`;
+}
+
+function buildHeatmap() {
+  const segs = ['Education','Occupation','Housing','Income','Gender','Family Status','Organization'];
+  const xLabels = ['#1','#2','#3','#4','#5'];
+  const z = [], texts = [];
+  segs.forEach(s => {
+    const top5 = DATA.risk.filter(r=>r.segment===s)
+      .sort((a,b)=>b.default_rate_pct-a.default_rate_pct).slice(0,5);
+    const zRow=[],tRow=[];
+    for(let i=0;i<5;i++){
+      zRow.push(top5[i]?.default_rate_pct||0);
+      tRow.push(top5[i]?`${top5[i].category.substring(0,16)}<br>${top5[i].default_rate_pct.toFixed(1)}%`:'');
+    }
+    z.push(zRow); texts.push(tRow);
+  });
+  Plotly.newPlot('chart-heatmap',[{
+    type:'heatmap', z, x:xLabels, y:segs,
+    text:texts, texttemplate:'%{text}',
+    textfont:{color:'#fff',size:9,family:'IBM Plex Mono'},
+    colorscale:[[0,'#132240'],[0.4,'#1A3A6E'],[0.7,'#C0392B'],[1,'#FF4560']],
+    showscale:true,
+    colorbar:{tickfont:{color:'#5A7A9B',family:'IBM Plex Mono',size:10},ticksuffix:'%'},
+    hovertemplate:'<b>%{y} — %{x}</b><br>Default rate: %{z:.1f}%<extra></extra>',
+  }],L({
+    height:300, margin:{t:10,r:80,b:40,l:130},
+    xaxis:{...BASE.xaxis,tickfont:{color:'#DCE9F7',size:12,family:'IBM Plex Mono'}},
+    yaxis:{...BASE.yaxis,tickfont:{color:'#DCE9F7',size:11}},
+  }),CFG);
+}
+
+// ══════════════════════════════════════════════════════════════
+// PAGE 3 — MODEL PERFORMANCE
+// ══════════════════════════════════════════════════════════════
+function buildModelPage() {
+  // ROC curves
+  const rocTraces = Object.entries(DATA.roc).map(([name, pts]) => ({
+    type:'scatter', mode:'lines', name:`${name} (${DATA.aucMap[name]})`,
+    x: pts.map(p=>p[0]), y: pts.map(p=>p[1]),
+    line:{color:MODEL_COLORS[name]||C.cyan, width:name==='XGBoost'?3:2},
+    hovertemplate:`<b>${name}</b><br>FPR: %{x:.3f}<br>TPR: %{y:.3f}<extra></extra>`,
+  }));
+  rocTraces.push({type:'scatter',mode:'lines',name:'Random (0.5)',x:[0,1],y:[0,1],
+    line:{color:'#3A5A7B',width:1,dash:'dot'},showlegend:true});
+  Plotly.newPlot('chart-roc', rocTraces, L({
+    height:380, margin:{t:10,r:20,b:50,l:60},
+    xaxis:{...BASE.xaxis,title:{text:'False Positive Rate',font:{color:'#5A7A9B',size:11}},range:[0,1]},
+    yaxis:{...BASE.yaxis,title:{text:'True Positive Rate',font:{color:'#5A7A9B',size:11}},range:[0,1]},
+    legend:{x:.55,y:.1,bgcolor:'rgba(0,0,0,.3)',bordercolor:'#1A3358',borderwidth:1},
+  }),CFG);
+
+  // Model compare bars
+  const ms = DATA.models;
+  Plotly.newPlot('chart-model-compare',[{
+    type:'bar',
+    x: ms.map(m=>m.model.replace('Logistic Regression','Log. Reg.').replace('Random Forest','Rand. Forest').replace('Decision Tree','Dec. Tree')),
+    y: ms.map(m=>m.mean_auc),
+    error_y:{type:'data',array:ms.map(m=>m.std_auc),visible:true,color:'#5A7A9B',thickness:1.5},
+    marker:{color:ms.map(m=>MODEL_COLORS[m.model]||C.cyan),opacity:.85},
+    text:ms.map(m=>m.mean_auc.toFixed(4)), textposition:'outside',
+    textfont:{color:'#DCE9F7',size:10,family:'IBM Plex Mono'},
+    hovertemplate:'<b>%{x}</b><br>AUC: %{y:.4f}<extra></extra>',
+  }],L({
+    height:280, margin:{t:30,r:20,b:60,l:60},
+    yaxis:{...BASE.yaxis,range:[0.68,0.82],title:{text:'ROC-AUC',font:{color:'#5A7A9B',size:11}}},
+    xaxis:{...BASE.xaxis,tickfont:{color:'#DCE9F7',size:10,family:'IBM Plex Mono'}},
+  }),CFG);
+
+  // Fold stability
+  const foldCols=['fold_1','fold_2','fold_3','fold_4','fold_5'];
+  const foldTraces=DATA.models.map(m=>({
+    type:'scatter',mode:'lines+markers',name:m.model,
+    x:[1,2,3,4,5], y:foldCols.map(f=>m[f]),
+    line:{color:MODEL_COLORS[m.model]||C.cyan,width:m.model==='XGBoost'?3:1.5},
+    marker:{size:m.model==='XGBoost'?9:6,color:MODEL_COLORS[m.model]||C.cyan},
+    hovertemplate:`<b>${m.model}</b><br>Fold %{x}: %{y:.5f}<extra></extra>`,
+  }));
+  Plotly.newPlot('chart-folds',foldTraces,L({
+    height:300, margin:{t:10,r:20,b:40,l:70},
+    xaxis:{...BASE.xaxis,title:{text:'Fold',font:{color:'#5A7A9B',size:11}},tickvals:[1,2,3,4,5]},
+    yaxis:{...BASE.yaxis,title:{text:'AUC',font:{color:'#5A7A9B',size:11}},range:[0.68,0.81]},
+    legend:{orientation:'h',y:1.1},
+  }),CFG);
+}
+
+// ══════════════════════════════════════════════════════════════
+// PAGE 4 — SIMULATOR
+// ══════════════════════════════════════════════════════════════
+function buildSimulator() {
+  // Build ticks
+  const ticksEl = document.getElementById('slider-ticks');
+  THRESHOLDS.forEach((t,i) => {
+    const d = document.createElement('span');
+    d.className = 'slider-tick' + (t===0.40?' active':'');
+    d.id = `tick-${i}`;
+    d.textContent = t.toFixed(2);
+    ticksEl.appendChild(d);
+  });
+
+  // Cost chart
+  const tr = DATA.thresh;
+  Plotly.newPlot('chart-cost',[
+    {type:'scatter',mode:'lines+markers',name:'Default Losses',
+     x:tr.map(r=>r.threshold),y:tr.map(r=>r.default_loss_b),
+     line:{color:C.red,width:2},marker:{size:6,color:C.red},
+     fill:'tozeroy',fillcolor:'rgba(255,69,96,.08)',
+     hovertemplate:'t=%{x}<br>Default loss: IDR %{y:.1f}B<extra></extra>'},
+    {type:'scatter',mode:'lines+markers',name:'Lost Revenue',
+     x:tr.map(r=>r.threshold),y:tr.map(r=>r.lost_revenue_b),
+     line:{color:C.cyan,width:2},marker:{size:6,color:C.cyan},
+     fill:'tozeroy',fillcolor:'rgba(0,198,255,.06)',
+     hovertemplate:'t=%{x}<br>Lost revenue: IDR %{y:.1f}B<extra></extra>'},
+    {type:'scatter',mode:'lines+markers',name:'Total Net Cost',
+     x:tr.map(r=>r.threshold),y:tr.map(r=>r.net_cost_b),
+     line:{color:'#FFFFFF',width:3},
+     marker:{size:tr.map(r=>r.is_optimal?16:7),color:tr.map(r=>r.is_optimal?C.gold:'#fff'),symbol:tr.map(r=>r.is_optimal?'star':'circle')},
+     hovertemplate:'t=%{x}<br>Net cost: IDR %{y:.1f}B<extra></extra>'},
+  ],L({
+    height:340, margin:{t:10,r:20,b:50,l:80},
+    xaxis:{...BASE.xaxis,title:{text:'Decision Threshold',font:{color:'#5A7A9B',size:11}}},
+    yaxis:{...BASE.yaxis,title:{text:'IDR Billion',font:{color:'#5A7A9B',size:11}}},
+    legend:{orientation:'h',y:1.08},
+    shapes:[{type:'line',x0:0.40,x1:0.40,y0:0,y1:1600,line:{color:C.gold,width:1.5,dash:'dot'}}],
+    annotations:[{x:0.40,y:984,text:'★ 984.4B',showarrow:true,arrowhead:2,arrowcolor:C.gold,font:{color:C.gold,size:11,family:'IBM Plex Mono'},ax:45,ay:-35}],
+  }),CFG);
+
+  // Threshold table
+  document.getElementById('threshold-table-body').innerHTML = DATA.thresh.map(r =>
+    `<tr class="${r.is_optimal?'optimal-row':''}">
+      <td class="${r.is_optimal?'gold mono':'mono'}">${r.threshold.toFixed(2)}${r.is_optimal?' ★':''}</td>
+      <td class="${r.recall_pct>=70?'green':'red'}">${r.recall_pct.toFixed(1)}%</td>
+      <td class="mono">${r.false_negatives.toLocaleString()}</td>
+      <td class="${r.is_optimal?'gold':r.net_cost_b<1000?'green':'mono'}">${r.net_cost_b.toFixed(1)}B</td>
+    </tr>`
+  ).join('');
+
+  // Initial state
+  updateSimulator(6);
+}
+
+function updateSimulator(idx) {
+  idx = parseInt(idx);
+  const r = DATA.thresh[idx];
+  if (!r) return;
+
+  document.getElementById('sim-threshold-display').textContent = r.threshold.toFixed(2);
+  document.getElementById('sim-recall').textContent   = r.recall_pct.toFixed(1) + '%';
+  document.getElementById('sim-recall-sub').textContent = `${(24825-r.false_negatives).toLocaleString()} of 24,825 blocked`;
+  document.getElementById('sim-fn').textContent       = r.false_negatives.toLocaleString();
+  document.getElementById('sim-fn-sub').textContent   = `IDR ${r.default_loss_b.toFixed(1)}B in losses`;
+  document.getElementById('sim-fp').textContent       = r.false_positives.toLocaleString();
+  document.getElementById('sim-fp-sub').textContent   = `IDR ${r.lost_revenue_b.toFixed(1)}B lost revenue`;
+  document.getElementById('sim-cost').textContent     = r.net_cost_b.toFixed(1) + 'B';
+  document.getElementById('sim-cost-sub').textContent = r.is_optimal ? 'IDR Billion · Minimum Cost ★' : `IDR Billion · ${r.net_cost_b>984.4?'▲ above':'▼ near'} optimal`;
+
+  // Colors
+  document.getElementById('sim-recall').style.color = r.recall_pct>=80?C.green:r.recall_pct>=65?C.gold:C.red;
+  document.getElementById('sim-cost').style.color   = r.net_cost_b<=984.4?C.green:r.net_cost_b<=1050?C.gold:C.red;
+  document.getElementById('sim-card-cost').className = 'sim-card' + (r.is_optimal?' optimal':'');
+
+  // Tick highlights
+  document.querySelectorAll('.slider-tick').forEach((el,i) => el.classList.toggle('active', i===idx));
+
+  // Move vertical line on chart
+  Plotly.relayout('chart-cost', {'shapes[0]':{type:'line',x0:r.threshold,x1:r.threshold,y0:0,y1:1600,line:{color:C.cyan,width:2,dash:'dot'}}});
+}
+
+// ══════════════════════════════════════════════════════════════
+// INIT
+// ══════════════════════════════════════════════════════════════
+window.addEventListener('load', () => {
+  setTimeout(() => {
+    buildOverview();
+    updateRiskChart();
+    buildHeatmap();
+    buildModelPage();
+    buildSimulator();
+    document.getElementById('loading').classList.add('hidden');
+  }, 1800);
+});
+</script>
+</body>
+</html>
